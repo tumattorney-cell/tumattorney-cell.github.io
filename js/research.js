@@ -2,3 +2,34 @@
 (()=>{const f=document.getElementById('contact-form');if(!f)return;const q=new URLSearchParams(location.search).get('matter');const en=document.documentElement.lang==='en';const labels=en?['Contract review or drafting','Disputes or approaching deadlines','Continuing legal support','Planning your legal priorities']:['ตรวจสอบหรือจัดทำสัญญา','ข้อพิพาทหรือเรื่องที่มีกำหนดเร่งด่วน','ที่ปรึกษากฎหมายต่อเนื่องสำหรับธุรกิจ','วางแผนและจัดลำดับงานกฎหมาย'];if(/^[1-4]$/.test(q||'')&&!f.elements.msg.value)f.elements.msg.value=labels[Number(q)-1]+': ';})();
 
 (()=>{if(!document.getElementById('contact-form'))return;const source=new URLSearchParams(location.search);document.querySelectorAll('.language a').forEach(a=>{const u=new URL(a.href);const service=source.get('service'),matter=source.get('matter');if(['Project','Retainer','Setup'].includes(service))u.searchParams.set('service',service);if(/^[1-4]$/.test(matter||''))u.searchParams.set('matter',matter);a.href=u.pathname+u.search;});})();
+
+(() => {
+  const primaryAction = document.getElementById("hero-consultation");
+  const dock = document.querySelector(".contact-dock");
+  const header = document.querySelector(".header");
+  if (!primaryAction || !dock || !header) return;
+
+  const mobile = window.matchMedia("(max-width: 700px)");
+
+  function updateDock() {
+    // The sticky header marks the top of the visible reading area.
+    const shouldHide = !mobile.matches ||
+      primaryAction.getBoundingClientRect().bottom > Math.max(0, header.getBoundingClientRect().bottom);
+    if (dock.hidden === shouldHide) return;
+
+    if (shouldHide && dock.contains(document.activeElement)) {
+      primaryAction.focus({ preventScroll: true });
+    }
+    dock.hidden = shouldHide;
+  }
+
+  window.addEventListener("scroll", updateDock, { passive: true });
+  window.addEventListener("resize", updateDock);
+  window.addEventListener("pageshow", updateDock);
+  if ("ResizeObserver" in window) {
+    const observer = new ResizeObserver(updateDock);
+    observer.observe(primaryAction.closest(".client-hero") || primaryAction);
+    observer.observe(header);
+  }
+  updateDock();
+})();

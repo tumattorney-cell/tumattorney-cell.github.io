@@ -41,3 +41,216 @@ h1,h2,h3,h4,.portrait figcaption strong{font-family:var(--display);font-weight:4
 .contact-social h3{font-size:22px;margin-bottom:14px}
 .contact-social .social-links{margin-bottom:14px}
 .contact-social .caption a{color:#385623}
+
+.client-hero .hero-grid {
+  grid-template-areas: "copy portrait";
+}
+
+.client-hero .hero-copy {
+  grid-area: copy;
+}
+
+.client-hero .portrait {
+  grid-area: portrait;
+}
+
+.mobile-matter-nav,
+.mobile-contract-example {
+  display: none;
+}
+
+.contact-dock[hidden] {
+  display: none;
+}
+
+@media screen and (max-width: 700px) {
+  .client-hero .hero-grid {
+    row-gap: 1.5rem;
+  }
+
+  .client-hero .portrait {
+    margin-block-end: 0;
+  }
+
+  .mobile-matter-nav {
+    display: grid;
+    align-self: stretch;
+    background: var(--panel);
+    border: 1px solid var(--line);
+  }
+
+  .mobile-matter-nav a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    min-block-size: 3rem;
+    padding: .625rem 1rem;
+    color: var(--text);
+    text-decoration: none;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+
+  .mobile-matter-nav a + a {
+    border-block-start: 1px solid var(--line);
+  }
+
+  .mobile-matter-nav a::after {
+    content: "";
+    flex: 0 0 .5rem;
+    block-size: .5rem;
+    border-block-start: 2px solid var(--sage);
+    border-inline-end: 2px solid var(--sage);
+    transform: rotate(45deg);
+  }
+
+  .mobile-matter-nav a:is(:hover, :active, :focus-visible) {
+    background: var(--alt);
+  }
+
+  .mobile-matter-nav a:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .desktop-contract-example {
+    display: none;
+  }
+
+  .mobile-contract-example {
+    display: block;
+    align-self: stretch;
+    padding: .875rem 1rem .5rem;
+    border-inline-start: 3px solid var(--sage);
+    background: var(--alt);
+  }
+
+  .mobile-contract-example .eyebrow {
+    font-size: .75rem;
+  }
+
+  .mobile-contract-example .example-question {
+    margin-block: .25rem .5rem;
+    color: var(--text);
+    font: 400 clamp(1.2rem, 1rem + 1vw, 1.45rem)/1.45 var(--display);
+    text-align: start;
+    text-wrap: balance;
+  }
+
+  .mobile-contract-example .title-phrase {
+    display: inline-block;
+  }
+
+  .mobile-contract-example p + p {
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.65;
+  }
+
+  .mobile-contract-example a {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    min-block-size: 2.75rem;
+    color: var(--sage);
+    font-size: .9375rem;
+    font-weight: 600;
+    text-underline-offset: .2em;
+  }
+}
+
+.renewal-example {
+  background: var(--alt);
+}
+
+.renewal-example h2 {
+  max-inline-size: 34ch;
+  margin-block: .35rem 1.25rem;
+}
+
+.renewal-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-inline-size: 46rem;
+  margin: 0 0 1.5rem;
+  border-block: 1px solid var(--line);
+}
+
+.renewal-dates > div {
+  display: flex;
+  flex-direction: column;
+  padding: .75rem 1rem .75rem 0;
+}
+
+.renewal-dates > div + div {
+  padding-inline-start: 1rem;
+  border-inline-start: 1px solid var(--line);
+}
+
+.renewal-dates dt, .renewal-quote .renewal-meta {
+  color: var(--muted);
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+.renewal-dates dd {
+  margin: auto 0 0;
+  padding-block-start: .25rem;
+  color: var(--text);
+  font: 400 1.25rem/1.5 var(--display);
+}
+
+.renewal-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.renewal-comparison article {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  padding: clamp(1rem, 2.5vw, 1.75rem);
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.renewal-comparison p {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.renewal-quote {
+  margin: auto 0 0;
+  padding: .75rem 1rem;
+  border-inline-start: 3px solid var(--sage);
+  background: var(--bg);
+}
+
+.renewal-quote .renewal-meta {
+  margin-block-end: .4rem;
+  font-weight: 600;
+  text-align: start;
+}
+
+.renewal-scope {
+  margin-block: 1.25rem .35rem;
+  max-inline-size: 75ch;
+  font-size: .9375rem;
+}
+
+.renewal-contact {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  font-weight: 600;
+  text-underline-offset: .2em;
+}
+
+@media (max-width: 700px) {
+  .renewal-comparison {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .75rem;
+  }
+}
