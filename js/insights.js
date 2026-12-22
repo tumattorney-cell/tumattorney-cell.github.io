@@ -1,5 +1,22 @@
 (()=>{
 'use strict';
+  const home = document.querySelector('.sv-first');
+  if (home) {
+    const followOldLink = () => {
+      const url = new URL(location.href);
+      const anchor = url.hash.slice(1);
+      const jump = ['report','risk-map','delivery-example-question'].includes(anchor);
+      const example = ['branch','bonus','payment'].includes(url.searchParams.get('case'));
+      if (!jump && !(example && !anchor)) return;
+      const target = new URL(document.documentElement.lang === 'en' ? '/en/work-example.html' : '/work-example.html',location.origin);
+      target.search = url.search;
+      target.hash = anchor || 'risk-map';
+      location.replace(target.href);
+    };
+    followOldLink();
+    window.addEventListener('hashchange',followOldLink);
+  }
+
 const $=(sel,node=document)=>node.querySelector(sel);
 const all=(sel,node=document)=>Array.from(node.querySelectorAll(sel));
 const tt=(a,b)=>document.documentElement.lang==='en'?b:a;
@@ -27,8 +44,11 @@ function find(){
  $('#nothing').hidden=n>0;
 }
 $('[data-search]').onclick=()=>{closeMenu();query.value='';find();dialog.showModal();query.focus()};
-dialog.addEventListener('click',e=>{if(e.target.closest('a'))dialog.close()});
 query.oninput=find;
+all('.ed-dialog').forEach(m=>m.addEventListener('click',e=>{if(e.target.closest('a'))m.close()}));
+all('.sv-how details').forEach(row=>row.addEventListener('toggle',()=>{
+ if(row.open)all('.sv-how details').forEach(d=>{if(row!==d)d.open=false})
+}));
 query.onkeydown=e=>{if(e.key==='Enter')$('a:not([hidden])',dialog)?.click()};
 let saved=new Set(load('saved')||[]);
 function bookmarks(){
@@ -78,42 +98,5 @@ if(brief){
  $('[data-open-brief]').onclick=()=>{const prefs=load('brief')||['0'];choices.forEach(c=>c.checked=prefs.includes(c.value));update();brief.showModal()};
  choices.forEach(c=>c.onchange=update);
  $('#keep-topics').onclick=()=>{const ok=put('brief',update());brief.close();note(ok?tt('บันทึกหัวข้อในเบราว์เซอร์นี้แล้ว','Topics saved on this browser'):tt('เบราว์เซอร์นี้ไม่อนุญาตให้บันทึก','Storage is disabled'))};
-}
-const feature=$('.ed-feature');
-if(feature){
- const cards=all('.ed-lead'),back=all('.ed-back'),steps=all('.ed-step'),toggle=$('.ed-toggle');
- const motion=matchMedia('(prefers-reduced-motion: reduce)');
- let pos=0,paused=motion.matches,clock,visible=true,touch;
- function schedule(){
-   clearTimeout(clock);
-   if(!paused&&visible&&!document.hidden&&!$('.ed-dialog[open]')&&!menu.classList.contains('open')&&!$('.ed-fly[open]'))clock=setTimeout(()=>{if(!$('.ed-dialog[open]')&&!menu.classList.contains('open')&&!$('.ed-fly[open]'))select(pos+1)},12000);
- }
- function stop(p){
-   paused=p;toggle.classList.toggle('paused',p);
-   toggle.setAttribute('aria-label',p?tt('เล่นสไลด์','Play slideshow'):tt('หยุดการเปลี่ยนเรื่องอัตโนมัติ','Pause slideshow'));schedule();
- }
- function select(n,manual=false){
-   pos=(n+cards.length)%cards.length;
-   cards.forEach((c,i)=>{const active=pos===i;c.classList.toggle('active',active);back[i].classList.toggle('active',active);
-     c.inert=!active;c.setAttribute('aria-hidden',String(!active));steps[i].setAttribute('aria-pressed',String(active))});
-   $('#position').textContent=String(pos+1).padStart(2,'0');
-   if(manual)stop(true);else schedule()
- }
- steps.forEach((b,i)=>b.onclick=()=>select(i,true));
- all('[data-move]').forEach(b=>b.onclick=()=>select(pos+Number(b.dataset.move),true));
- toggle.onclick=()=>stop(!paused);
- feature.addEventListener('focusin',e=>{if(e.target.matches('a'))stop(true)});
- feature.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();select(pos+(e.key==='ArrowLeft'?-1:1),true);if(e.target.matches('a'))$('.ed-lead.active a').focus()}});
- feature.addEventListener('touchstart',e=>{touch=e.touches[0]},{passive:true});
- feature.addEventListener('touchend',e=>{if(!touch)return;const dx=e.changedTouches[0].clientX-touch.clientX,dy=e.changedTouches[0].clientY-touch.clientY;if(Math.abs(dx)>55&&Math.abs(dx)>1.8*Math.abs(dy))select(pos+(dx>0?-1:1),true);touch=null},{passive:true});
- document.addEventListener('visibilitychange',schedule);
- new IntersectionObserver(([e])=>{visible=e.isIntersecting;schedule()}).observe(feature);
- drops.forEach(d=>d.addEventListener('toggle',schedule));
- all('dialog').forEach(d=>{d.addEventListener('close',schedule);d.addEventListener('toggle',schedule)});
- burger.addEventListener('click',schedule);
- document.addEventListener('click',e=>{if(!menu.contains(e.target)&&!paused)schedule()});
- document.addEventListener('keydown',e=>{if(e.key==='Escape')schedule()});
- motion.addEventListener('change',()=>stop(motion.matches));
- stop(paused);
 }
 })();

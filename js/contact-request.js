@@ -63,7 +63,7 @@
 
   function refreshFields() {
     const specificRequest = purpose.value !== 'consult';
-    const packageQuote = purpose.value === 'quote' && (cameFromService || engagement.value !== 'Unsure');
+    const packageQuote = purpose.value === 'quote';
     packageField.hidden = specificRequest && !packageQuote;
     engagement.disabled = packageField.hidden;
     const retainerQuote = packageQuote && engagement.value === 'Retainer';
