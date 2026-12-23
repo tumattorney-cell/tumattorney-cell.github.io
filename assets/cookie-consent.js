@@ -1,30 +1,51 @@
+/* LAKP consent + tags (prepared 23 Dec 2026, NOT deployed)
+   - Google Consent Mode v2, Basic mode: defaults denied BEFORE GTM loads; GTM loads only after the visitor accepts.
+   - Meta Pixel 2088886171824070 kept exactly as before (loads only after accept).
+   - Placeholders: GTM-K42BDD59 (e.g. GTM-XXXXXXX). If left as placeholder, GTM is not loaded. */
 (function () {
   'use strict';
 
   var PIXEL_ID = '2088886171824070';
+  var GTM_ID = 'GTM-K42BDD59';
   var STORAGE_KEY = 'lakp_cookie_consent';
   var pixelStarted = false;
+  var gtmStarted = false;
+
+  window.dataLayer = window.dataLayer || [];
+  function gtag() { window.dataLayer.push(arguments); }
+  window.gtag = window.gtag || gtag;
+
+  // Consent Mode v2 defaults: denied until the visitor chooses.
+  gtag('consent', 'default', {
+    ad_storage: 'denied',
+    analytics_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied',
+    wait_for_update: 500
+  });
+  gtag('set', 'ads_data_redaction', true);
+  gtag('set', 'url_passthrough', false);
 
   var lang = (document.documentElement.getAttribute('lang') || '').toLowerCase();
   var isEn = lang.indexOf('en') === 0;
   var copy = isEn
     ? {
         label: 'Cookie consent',
-        textBefore: 'This website uses cookies to measure visits and improve advertising (Meta Pixel). You can accept or decline. ',
+        textBefore: 'This website uses cookies to measure visits and improve advertising (Google Analytics, Google Ads and Meta Pixel). You can accept or decline. ',
         privacyLabel: 'Privacy policy',
         privacyHref: '/en/privacy.html',
         accept: 'Accept',
         decline: 'Decline',
-        withdrawNote: 'If you decline now, Meta Pixel will stop loading from the next page.'
+        withdrawNote: 'If you decline now, measurement and advertising tags will stop from the next page.'
       }
     : {
         label: 'ความยินยอมคุกกี้',
-        textBefore: 'เว็บไซต์นี้ใช้คุกกี้เพื่อวัดผลการเข้าชมและปรับปรุงการโฆษณา (Meta Pixel) คุณเลือกยอมรับหรือปฏิเสธได้ ',
+        textBefore: 'เว็บไซต์นี้ใช้คุกกี้เพื่อวัดผลการเข้าชมและปรับปรุงการโฆษณา (Google Analytics, Google Ads และ Meta Pixel) คุณเลือกยอมรับหรือปฏิเสธได้ ',
         privacyLabel: 'อ่านนโยบายความเป็นส่วนตัว',
         privacyHref: '/privacy.html',
         accept: 'ยอมรับ',
         decline: 'ปฏิเสธ',
-        withdrawNote: 'หากปฏิเสธตอนนี้ การโหลด Meta Pixel จะหยุดตั้งแต่หน้าที่เปิดถัดไป'
+        withdrawNote: 'หากปฏิเสธตอนนี้ แท็กวัดผลและโฆษณาจะหยุดตั้งแต่หน้าที่เปิดถัดไป'
       };
 
   function readChoice() {
@@ -48,6 +69,35 @@
     } catch (error) {}
   }
 
+  function grantConsent() {
+    gtag('consent', 'update', {
+      ad_storage: 'granted',
+      analytics_storage: 'granted',
+      ad_user_data: 'granted',
+      ad_personalization: 'granted'
+    });
+  }
+
+  function denyConsent() {
+    gtag('consent', 'update', {
+      ad_storage: 'denied',
+      analytics_storage: 'denied',
+      ad_user_data: 'denied',
+      ad_personalization: 'denied'
+    });
+  }
+
+  function loadGTM() {
+    if (gtmStarted) return;
+    if (!/^GTM-[A-Z0-9]+$/.test(GTM_ID)) return; // placeholder not replaced yet
+    gtmStarted = true;
+    window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+    var j = document.createElement('script');
+    j.async = true;
+    j.src = 'https://www.googletagmanager.com/gtm.js?id=' + GTM_ID;
+    document.head.appendChild(j);
+  }
+
   function loadPixel() {
     if (pixelStarted) return;
     pixelStarted = true;
@@ -69,6 +119,12 @@
     }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
     window.fbq('init', PIXEL_ID);
     window.fbq('track', 'PageView');
+  }
+
+  function enableTags() {
+    grantConsent();
+    loadGTM();
+    loadPixel();
   }
 
   var css = [
@@ -166,13 +222,16 @@
 
     decline.addEventListener('click', function () {
       writeChoice('declined');
+      denyConsent();
       closeBanner();
+      // If tags were already running earlier on this page, reload so they stop immediately.
+      if (gtmStarted || pixelStarted) window.location.reload();
     });
 
     accept.addEventListener('click', function () {
       writeChoice('accepted');
       closeBanner();
-      loadPixel();
+      enableTags();
     });
 
     actions.appendChild(decline);
@@ -181,7 +240,7 @@
     region.appendChild(actions);
     document.body.insertBefore(region, document.body.firstChild);
 
-    var dock = document.querySelector('.contact-dock');
+    var dock = document.querySelector('.contact-dock, .lakp-contact-bar');
 
     function placeBanner() {
       var lift = 10;
@@ -205,7 +264,7 @@
       cleanups.push(function () { observer.disconnect(); });
     }
     if (dock && 'ResizeObserver' in window) {
-      var resizeObserver = new ResizeObserver(placeBanner);
+      var resizeObserver = new ResizeObserver(dock ? placeBanner : function () {});
       resizeObserver.observe(dock);
       cleanups.push(function () { resizeObserver.disconnect(); });
     }
@@ -222,6 +281,6 @@
   });
 
   var choice = readChoice();
-  if (choice === 'accepted') loadPixel();
+  if (choice === 'accepted') enableTags();
   else if (choice !== 'declined') showBanner();
 })();

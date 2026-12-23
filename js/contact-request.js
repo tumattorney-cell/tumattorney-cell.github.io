@@ -121,14 +121,84 @@
     if (event.target === purpose && purpose.value !== 'consult' && originalPrefix && summary.value === originalPrefix) summary.value = '';
     if (event.target === purpose || event.target === engagement || areaBoxes.includes(event.target)) refreshFields();
   });
+  // Backend: Google Apps Script web app owned by LAKP (see edits/apps-script/Code.gs).
+  // Until the deployed URL is filled in, the form keeps the original mailto behaviour.
+  const ENDPOINT = 'https://script.google.com/macros/s/AKfycbxCg9HKWVi540Aj_OLnohxm4Qs276xELpvMo2tsOux2VwK2X31KPlNG-RmUYGNOuz4x/exec';
+  const backendReady = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(ENDPOINT);
+  let started = false;
+  form.addEventListener('input', () => {
+    if (started) return;
+    started = true;
+    if (window.lakpTrack) window.lakpTrack('form_start', { form_id: 'contact_form' });
+  });
+  const hp = document.createElement('input');
+  hp.type = 'text'; hp.name = 'website'; hp.tabIndex = -1; hp.autocomplete = 'off';
+  hp.setAttribute('aria-hidden', 'true');
+  hp.style.cssText = 'position:absolute;left:-9999px;width:1px;height:1px;opacity:0';
+  form.appendChild(hp);
+  const submitBtn = form.querySelector('button[type="submit"]');
+  const submitLabel = submitBtn ? submitBtn.innerHTML : '';
+  let sending = false;
+
+  function payload() {
+    return {
+      purpose: purpose.options[purpose.selectedIndex].text,
+      areas: selectedAreas().map(box => categories.get(box.value)).join(', '),
+      engagement: !engagement.disabled && engagement.value !== 'Unsure' ? engagement.options[engagement.selectedIndex].text : '',
+      name: value('name'),
+      company: value('company'),
+      reply: value('reply'),
+      deadline: value('deadline'),
+      message: value('msg'),
+      lang: english ? 'en' : 'th',
+      page: location.pathname,
+      website: hp.value
+    };
+  }
+
+  async function sendViaBackend() {
+    if (sending) return;
+    sending = true;
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = label('กำลังส่ง...', 'Sending...'); }
+    status.textContent = label('กำลังส่งคำขอ...', 'Sending your request...');
+    try {
+      const res = await fetch(ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload())
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error('send_failed');
+      form.reset();
+      refreshFields();
+      started = false;
+      status.textContent = label('ส่งคำขอเรียบร้อยแล้ว สำนักงานจะติดต่อกลับตามช่องทางที่แจ้งไว้', 'Your request has been sent. The office will reply through the contact details you provided.');
+      // Conversion: only the fact of a successful send; no form contents.
+      if (window.lakpTrack) window.lakpTrack('generate_lead', { form_id: 'contact_form', lead_id: data.id || '' });
+    } catch (err) {
+      status.textContent = label('ส่งคำขอไม่สำเร็จ กรุณาลองใหม่ หรือโทร 094 984 4984 หรืออีเมลถึง ', 'Your request could not be sent. Please try again, call +66 94 984 4984, or email ') + recipient;
+    } finally {
+      sending = false;
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = submitLabel; }
+    }
+  }
+
   form.addEventListener('submit', event => {
     event.preventDefault();
     refreshFields();
     if (!form.reportValidity()) return;
+    if (backendReady) { sendViaBackend(); return; }
     const draft = buildRequest();
     status.textContent = label('กดส่งจากโปรแกรมอีเมลของคุณเพื่อให้สำนักงานได้รับคำขอ หากโปรแกรมไม่เปิด ให้ใช้ปุ่มคัดลอกคำขอ', 'Send the draft in your email app to deliver the request. If the app does not open, use the copy option.');
+    if (window.lakpTrack) window.lakpTrack('form_email_open', { form_id: 'contact_form' });
     window.location.href = draft.href;
   });
+
+  if (backendReady) {
+    if (submitBtn) submitBtn.innerHTML = label('ส่งคำขอ', 'Send request') + ' <span aria-hidden="true">↗</span>';
+    const hint = form.querySelector('.request-delivery .request-hint');
+    if (hint) hint.textContent = label('คำขอจะถูกส่งถึงสำนักงานโดยตรงที่ ', 'Your request is sent directly to the office at ') + recipient;
+  }
   copyButton.addEventListener('click', async () => {
     refreshFields();
     if (!form.reportValidity()) return;
