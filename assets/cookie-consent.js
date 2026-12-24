@@ -1,4 +1,4 @@
-/* LAKP consent + tags (prepared 23 Dec 2026, NOT deployed)
+/* LAKP consent + tags (24 Dec 2026)
    - Google Consent Mode v2, Basic mode: defaults denied BEFORE GTM loads; GTM loads only after the visitor accepts.
    - Meta Pixel 2088886171824070 kept exactly as before (loads only after accept).
    - Placeholders: GTM-K42BDD59 (e.g. GTM-XXXXXXX). If left as placeholder, GTM is not loaded. */
@@ -223,6 +223,7 @@
     decline.addEventListener('click', function () {
       writeChoice('declined');
       denyConsent();
+      window.dispatchEvent(new Event('lakp:consent'));
       closeBanner();
       // If tags were already running earlier on this page, reload so they stop immediately.
       if (gtmStarted || pixelStarted) window.location.reload();
@@ -230,6 +231,7 @@
 
     accept.addEventListener('click', function () {
       writeChoice('accepted');
+      window.dispatchEvent(new Event('lakp:consent'));
       closeBanner();
       enableTags();
     });
@@ -277,6 +279,7 @@
     event.preventDefault();
     var prior = readChoice();
     clearChoice();
+    window.dispatchEvent(new Event('lakp:consent'));
     showBanner({ prior: prior });
   });
 

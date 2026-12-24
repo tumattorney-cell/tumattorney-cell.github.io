@@ -81,6 +81,34 @@
     updateLanguageLinks();
   }
 
+  const sourceCodes = new Set(["REF","RETURN","GOOGLE","SEARCH","MAPS","GADS","FB","IG","META","LINE","AI","WEB","OTHER","UNKNOWN"]);
+  const pick = v => sourceCodes.has(v) ? v : 'UNKNOWN';
+  function accepted() {
+    try { return localStorage.getItem('lakp_cookie_consent') === 'accepted'; }
+    catch (_) { return false; }
+  }
+  function intake() {
+    const field = form.elements.namedItem('source');
+    const answer = pick(field && field.value);
+    let hint = 'UNKNOWN';
+    try { if (accepted() && window.lakpIntakeSource) hint = pick(window.lakpIntakeSource()); }
+    catch (_) { /* Analytics must never block a request. */ }
+    return { answer, hint, code: 'LAKP|' + answer + '|' + hint };
+  }
+  function measure(event, id) {
+    if (!accepted() || typeof window.lakpTrack !== 'function') return;
+    try {
+      window.lakpTrack(event, {form_id: 'contact_form', contact_channel: 'form', lead_id: id || null});
+    } catch (_) { /* A tag failure cannot turn a delivered request into an error. */ }
+  }
+  let requestKey = '';
+  function key() {
+    if (!requestKey && window.crypto && typeof window.crypto.randomUUID === 'function') {
+      requestKey = window.crypto.randomUUID();
+    }
+    return requestKey;
+  }
+
   function buildRequest() {
     const currentPurpose = purpose.options[purpose.selectedIndex].text;
     const serviceNames = selectedAreas().map(box => categories.get(box.value)).join(', ');
@@ -99,6 +127,7 @@
       [label('กำหนดสำคัญ', 'Deadline'), value('deadline')]);
     const lines = rows.filter(([, answer]) => answer).map(([field, answer]) => field + ': ' + answer);
     if (value('msg')) lines.push('', label('ลักษณะงานโดยย่อ', 'Brief description'), value('msg'));
+    lines.push('', intake().code);
     const body = lines.join('\r\n');
     return {
       href: mailAction + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body),
@@ -113,6 +142,7 @@
     }
   }, true);
   form.addEventListener('input', () => {
+    requestKey = '';
     status.textContent = '';
     manual.hidden = true;
     manualText.value = '';
@@ -129,7 +159,7 @@
   form.addEventListener('input', () => {
     if (started) return;
     started = true;
-    if (window.lakpTrack) window.lakpTrack('form_start', { form_id: 'contact_form' });
+    measure('form_start');
   });
   const hp = document.createElement('input');
   hp.type = 'text'; hp.name = 'website'; hp.tabIndex = -1; hp.autocomplete = 'off';
@@ -141,6 +171,7 @@
   let sending = false;
 
   function payload() {
+    const src = intake();
     return {
       purpose: purpose.options[purpose.selectedIndex].text,
       areas: selectedAreas().map(box => categories.get(box.value)).join(', '),
@@ -151,13 +182,19 @@
       deadline: value('deadline'),
       message: value('msg'),
       lang: english ? 'en' : 'th',
-      page: location.pathname,
+      page: (english ? '/en/contact' : '/contact') + ' ' + src.code,
+      request_key: key(),
       website: hp.value
     };
   }
 
   async function sendViaBackend() {
     if (sending) return;
+    if (hp.value.trim()) {
+      status.textContent = label('กรุณาโหลดหน้าใหม่แล้วกรอกแบบฟอร์มอีกครั้ง หรือโทร 094 984 4984', 'Please reload and try again, or call +66 94 984 4984.');
+      return;
+    }
+    const consentAtSend = accepted();
     sending = true;
     if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = label('กำลังส่ง...', 'Sending...'); }
     status.textContent = label('กำลังส่งคำขอ...', 'Sending your request...');
@@ -168,13 +205,14 @@
         body: JSON.stringify(payload())
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.ok) throw new Error('send_failed');
+      if (!res.ok || !data || data.ok !== true || typeof data.id !== 'string' || !/^[A-F0-9]{8}$/.test(data.id)) throw new Error('send_failed');
+      requestKey = '';
       form.reset();
       refreshFields();
       started = false;
       status.textContent = label('ส่งคำขอเรียบร้อยแล้ว สำนักงานจะติดต่อกลับตามช่องทางที่แจ้งไว้', 'Your request has been sent. The office will reply through the contact details you provided.');
-      // Conversion: only the fact of a successful send; no form contents.
-      if (window.lakpTrack) window.lakpTrack('generate_lead', { form_id: 'contact_form', lead_id: data.id || '' });
+      status.textContent += label(' เลขอ้างอิง ', ' Reference ') + data.id;
+      if (consentAtSend) measure('generate_lead', data.id);
     } catch (err) {
       status.textContent = label('ส่งคำขอไม่สำเร็จ กรุณาลองใหม่ หรือโทร 094 984 4984 หรืออีเมลถึง ', 'Your request could not be sent. Please try again, call +66 94 984 4984, or email ') + recipient;
     } finally {
@@ -190,7 +228,7 @@
     if (backendReady) { sendViaBackend(); return; }
     const draft = buildRequest();
     status.textContent = label('กดส่งจากโปรแกรมอีเมลของคุณเพื่อให้สำนักงานได้รับคำขอ หากโปรแกรมไม่เปิด ให้ใช้ปุ่มคัดลอกคำขอ', 'Send the draft in your email app to deliver the request. If the app does not open, use the copy option.');
-    if (window.lakpTrack) window.lakpTrack('form_email_open', { form_id: 'contact_form' });
+    measure('form_email_open');
     window.location.href = draft.href;
   });
 

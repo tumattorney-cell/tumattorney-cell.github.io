@@ -1,6 +1,4 @@
-/* LAKP tracking + mobile contact bar (prepared 23 Dec 2026, NOT deployed)
-   Pushes intent events to dataLayer only. No names, phone numbers, emails or message text are sent.
-   GTM maps these events to GA4 events and Google Ads Secondary conversions. */
+/* LAKP • contact intent, consent and intake attribution • 2026-12-24 */
 (function () {
   'use strict';
   window.dataLayer = window.dataLayer || [];
@@ -9,21 +7,113 @@
   var hasLine = /^https:\/\/(lin\.ee|line\.me|page\.line\.me)\//.test(LINE_URL);
   var isEn = (document.documentElement.getAttribute('lang') || '').toLowerCase().indexOf('en') === 0;
 
-  function pagePath() { return location.pathname; }
+  // An office-only source hint. Keep a category, never a click ID, referrer URL,
+  // search term or free-text UTM. Never guess a paid source from fbclid alone.
+  const sources = new Set(['GADS','META','SEARCH','MAPS','GOOGLE','FB','IG','LINE','AI','WEB']);
+  const sourceKey = 'lakp_source_v1';
+  const sentKey = 'lakp_counted_v1';
+  const validId = id => typeof id === 'string' && /^[A-F0-9]{8}$/.test(id);
+  let hint = '';
+  let counted = [];
+  function allowed() {
+    try { return localStorage.getItem('lakp_cookie_consent') === 'accepted'; }
+    catch (_) { return false; }
+  }
+  function read(key) {
+    try { return sessionStorage.getItem(key) || ''; } catch (_) { return ''; }
+  }
+  function save(key, value) {
+    try { sessionStorage.setItem(key, value); } catch (_) {}
+  }
+  function clear() {
+    hint = '';
+    counted = [];
+    for (const key of [sourceKey, sentKey]) {
+      try { sessionStorage.removeItem(key); } catch (_) {}
+    }
+  }
+  function detect() {
+    const params = new URLSearchParams(location.search);
+    const get = k => (params.get(k) || '').trim().toLowerCase();
+    const src = get('utm_source');
+    const med = get('utm_medium');
+    const paid = /^(cpc|ppc|paid|paid[_-]?social|paid[_-]?search|cpm|ads?)$/.test(med);
+    if (['gclid','wbraid','gbraid'].some(k => /^[\w-]{5,256}$/.test(get(k)))) return 'GADS';
+    if (/^(google|googleads|google_ads)$/.test(src) && paid) return 'GADS';
+    if (/^(facebook|fb|instagram|ig|meta)$/.test(src) && paid) return 'META';
+    if (/^(maps|google_maps|googlemaps|gbp|gmb)$/.test(src)) return 'MAPS';
+    if (src === 'google') return med === 'organic' ? 'SEARCH' : 'GOOGLE';
+    if (/^(facebook|fb)$/.test(src)) return 'FB';
+    if (/^(instagram|ig)$/.test(src)) return 'IG';
+    if (/^(line|line_oa|lineoa)$/.test(src)) return 'LINE';
+    if (/^(chatgpt|chatgpt.com|gemini|perplexity|claude)$/.test(src)) return 'AI';
+    let host;
+    try { host = new URL(document.referrer).hostname.toLowerCase(); }
+    catch (_) { return ''; }
+    const match = root => host === root || host.endsWith('.' + root);
+    if (!host || match('lakp.co.th')) return '';
+    if (match('maps.google.com') || match('maps.google.co.th')) return 'MAPS';
+    if (match('chatgpt.com') || match('perplexity.ai') || match('claude.ai') || match('gemini.google.com')) return 'AI';
+    if (/^(www\.)?google\.(co\.th|com)$/.test(host)) return 'GOOGLE';
+    if (match('instagram.com')) return 'IG';
+    if (match('facebook.com') || match('fb.com')) return 'FB';
+    if (match('line.me') || match('lin.ee')) return 'LINE';
+    return 'WEB';
+  }
+  function source() {
+    if (!allowed()) return 'UNKNOWN';
+    const cached = read(sourceKey);
+    if (!hint) hint = sources.has(cached) ? cached : detect();
+    if (!sources.has(hint)) return 'UNKNOWN';
+    if (cached !== hint) save(sourceKey, hint);
+    return hint;
+  }
+  window.lakpIntakeSource = source;
+  function syncConsent() {
+    if (allowed()) source(); else clear();
+  }
+  syncConsent();
+  window.addEventListener('lakp:consent', syncConsent);
+  window.addEventListener('pageshow', syncConsent);
+  // Also cover landing pages still using the previous banner script.
+  document.addEventListener('click', e => {
+    if (e.target && e.target.closest && e.target.closest('.lakp-consent-accept, .lakp-consent-decline')) syncConsent();
+  });
+  window.addEventListener('storage', e => {
+    if (!e.key || e.key === 'lakp_cookie_consent') syncConsent();
+  });
 
+  function pagePath() {
+    return location.pathname.replace(/\/index\.html$/i, '/').replace(/\.html$/i, '').replace(/\/+$/, '') || '/';
+  }
   function push(eventName, channel, link) {
+    if (!allowed()) return;
+    const place = link && link.getAttribute('data-lakp-location');
     window.dataLayer.push({
-      event: eventName,
-      contact_channel: channel,
-      page_path: pagePath(),
-      link_location: link && link.getAttribute('data-lakp-location') || ''
+      event: eventName, contact_channel: channel, page_path: pagePath(),
+      link_location: ['hero','contact_details','mobile_bar','footer','header'].includes(place) ? place : '',
+      lead_id: null, form_id: ''
     });
   }
-
   window.lakpTrack = function (eventName, params) {
-    var payload = { event: eventName, page_path: pagePath() };
-    if (params) Object.keys(params).forEach(function (k) { payload[k] = params[k]; });
-    window.dataLayer.push(payload);
+    if (!allowed() || !params || params.form_id !== 'contact_form' ||
+        !['form_start','form_email_open','generate_lead'].includes(eventName)) return;
+    const data = {event: eventName, page_path: pagePath(), contact_channel: 'form',
+      form_id: 'contact_form', link_location: '', lead_id: null};
+    if (eventName === 'generate_lead') {
+      const id = params.lead_id;
+      if (!validId(id)) return;
+      const prior = read(sentKey).split(',').filter(validId);
+      if (counted.includes(id) || prior.includes(id)) return;
+      counted = [...new Set(prior.concat(counted, id))].slice(-64);
+      save(sentKey, counted.join(','));
+      // Existing Ads order ID mapping gets a separate random event token.
+      // Keep the office's reference, reported source and contact data out of tags.
+      if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+        data.lead_id = window.crypto.randomUUID();
+      }
+    }
+    window.dataLayer.push(data);
   };
 
   document.addEventListener('click', function (e) {
