@@ -81,7 +81,7 @@
     updateLanguageLinks();
   }
 
-  const sourceCodes = new Set(["REF","RETURN","GOOGLE","SEARCH","MAPS","GADS","FB","IG","META","LINE","AI","WEB","OTHER","UNKNOWN"]);
+  const sourceCodes = new Set(["REF","RETURN","GOOGLE","SEARCH","MAPS","GADS","FB","FBP","FB_PAGE","IG","META","LINE","AI","WEB","OTHER","UNKNOWN"]);
   const pick = v => sourceCodes.has(v) ? v : 'UNKNOWN';
   function accepted() {
     try { return localStorage.getItem('lakp_cookie_consent') === 'accepted'; }

@@ -9,7 +9,7 @@
 
   // An office-only source hint. Keep a category, never a click ID, referrer URL,
   // search term or free-text UTM. Never guess a paid source from fbclid alone.
-  const sources = new Set(['GADS','META','SEARCH','MAPS','GOOGLE','FB','IG','LINE','AI','WEB']);
+  const sources = new Set(['GADS','META','SEARCH','MAPS','GOOGLE','FB','FBP','FB_PAGE','IG','LINE','AI','WEB']);
   const sourceKey = 'lakp_source_v1';
   const sentKey = 'lakp_counted_v1';
   const validId = id => typeof id === 'string' && /^[A-F0-9]{8}$/.test(id);
@@ -43,7 +43,13 @@
     if (/^(facebook|fb|instagram|ig|meta)$/.test(src) && paid) return 'META';
     if (/^(maps|google_maps|googlemaps|gbp|gmb)$/.test(src)) return 'MAPS';
     if (src === 'google') return med === 'organic' ? 'SEARCH' : 'GOOGLE';
-    if (/^(facebook|fb)$/.test(src)) return 'FB';
+    if (/^(facebook|fb)$/.test(src)) {
+      if (med === 'organic_social') {
+        if (get('utm_content') === 'profile') return 'FBP';
+        if (get('utm_content') === 'office_page') return 'FB_PAGE';
+      }
+      return 'FB';
+    }
     if (/^(instagram|ig)$/.test(src)) return 'IG';
     if (/^(line|line_oa|lineoa)$/.test(src)) return 'LINE';
     if (/^(chatgpt|chatgpt.com|gemini|perplexity|claude)$/.test(src)) return 'AI';
